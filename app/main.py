@@ -15,7 +15,7 @@ from app.safety import is_off_topic
 app = FastAPI()
 
 catalog_df = load_catalog()
-retriever = SHLRetriever(catalog_df)
+retriever = SHLRetriever("data/shl_catalog.csv")
 
 
 @app.get("/health")
