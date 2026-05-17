@@ -1,45 +1,38 @@
-import faiss
-import numpy as np
-from sentence_transformers import SentenceTransformer
-
+import pandas as pd
 
 class SHLRetriever:
-    def __init__(self, catalog_df):
-        self.catalog_df = catalog_df
+    def __init__(self, csv_path="data/shl_catalog.csv"):
+        self.df = pd.read_csv(csv_path)
 
-        self.model = SentenceTransformer(
-            "sentence-transformers/all-MiniLM-L6-v2"
-        )
+    def search(self, query, top_k=10):
+        query = query.lower()
 
-        self.documents = (
-            catalog_df["name"] + " " +
-            catalog_df["description"] + " " +
-            catalog_df["skills"]
-        ).tolist()
+        scores = []
 
-        embeddings = self.model.encode(self.documents)
+        for _, row in self.df.iterrows():
+            text = f"{row['name']} {row['description']} {row['skills']}".lower()
 
-        self.index = faiss.IndexFlatL2(embeddings.shape[1])
-        self.index.add(np.array(embeddings, dtype=np.float32))
+            score = 0
 
-    def search(self, query, k=5):
-        query_embedding = self.model.encode([query])
+            for word in query.split():
+                if word in text:
+                    score += 1
 
-        distances, indices = self.index.search(
-            np.array(query_embedding, dtype=np.float32),
-            k
-        )
+            scores.append(score)
 
-        results = []
+        self.df["score"] = scores
 
-        for idx in indices[0]:
-            row = self.catalog_df.iloc[idx]
+        results = self.df.sort_values(by="score", ascending=False)
 
-            results.append({
-                "name": row["name"],
-                "url": row["url"],
-                "test_type": row["test_type"],
-                "description": row["description"]
-            })
+        recommendations = []
 
-        return results
+        for _, row in results.head(top_k).iterrows():
+            if row["score"] > 0:
+                recommendations.append({
+                    "name": row["name"],
+                    "url": row["url"],
+                    "test_type": row["test_type"],
+                    "description": row["description"]
+                })
+
+        return recommendations
